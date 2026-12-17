@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType></PropertyGroup><ItemGroup>
+<ProjectReference Include="../MeTellus.Core/MeTellus.Core.csproj" />
+<PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+<PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+<PackageReference Include="Avalonia.AvaloniaEdit" Version="11.3.0" />
+</ItemGroup><ItemGroup><None Include="../../examples/**/*" Link="examples/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /></ItemGroup></Project>

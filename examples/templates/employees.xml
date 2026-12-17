@@ -1,0 +1,3 @@
+<Employees>{{ for p in actor.employees }}
+  <Employee id="{{ p.id | xml }}">{{ p.first_name | xml }} {{ p.last_name | xml }}</Employee>{{ end }}
+</Employees>
