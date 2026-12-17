@@ -61,7 +61,7 @@ Scriban (BSD-2-Clause) används för mallarna. Varje mall styr XML-formatet. Anv
 
 ## Verifiering
 
-GitHub Actions bygger och testar på Windows och Ubuntu. Enhetstester täcker konfiguration, CSV, mallar, validering, dataåteranvändning och generering; integrationstest kör HTTP och mTLS med temporära certifikat och två klientidentiteter. Testet lägger in en unik temporär CA i den aktuella testanvändarens trust store och tar bort den i finally.
+GitHub Actions bygger och testar på Windows och Ubuntu. Enhetstester täcker konfiguration, CSV, mallar, validering, dataåteranvändning och generering; integrationstest kör HTTP och mTLS med temporära certifikat och två klientidentiteter. Testet använder en isolerad temporär CA genom intern, testspecifik trust och ändrar inte operativsystemets certifikatarkiv. Det verifierar även att den vanliga klienten avvisar servern när CA:n inte är betrodd.
 
 ## Teknik och begränsningar
 

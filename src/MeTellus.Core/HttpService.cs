@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Net.Security;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+[assembly: InternalsVisibleTo("MeTellus.Tests")]
 namespace MeTellus.Core;
 
 public sealed record ApiResult(int Status,string Reason,string Headers,string Body,TimeSpan Duration);
@@ -22,11 +25,27 @@ public static class ApiClient
         foreach(var p in actor.Headers??[]) h[p.Key]=p.Value;
         return h;
     }
-    public static async Task<ApiResult> SendAsync(Uri url,string method,Dictionary<string,string> headers,string? body, X509Certificate2? cert,CancellationToken token)
+    public static Task<ApiResult> SendAsync(Uri url,string method,Dictionary<string,string> headers,string? body,X509Certificate2? cert,CancellationToken token)
+        => SendWithTrustAsync(url,method,headers,body,cert,token,null);
+    internal static async Task<ApiResult> SendWithTrustAsync(Uri url,string method,Dictionary<string,string> headers,string? body,X509Certificate2? cert,CancellationToken token,X509Certificate2? testRoot)
     {
         if(url.Scheme!="https" && url.Scheme!="http") throw new InvalidOperationException("Endast HTTP/HTTPS.");
         if(cert!=null && url.Scheme!="https") throw new InvalidOperationException("Klientcertifikat kräver HTTPS.");
         using var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false};
+        if(testRoot!=null)
+        {
+            // Internal integration-test trust only; production calls always use OS validation.
+            handler.ServerCertificateCustomValidationCallback=(_,leaf,_,errors)=>
+            {
+                if(leaf==null||(errors & ~SslPolicyErrors.RemoteCertificateChainErrors)!=0)return false;
+                using var chain=new X509Chain();
+                chain.ChainPolicy.TrustMode=X509ChainTrustMode.CustomRootTrust;
+                chain.ChainPolicy.CustomTrustStore.Add(testRoot);
+                chain.ChainPolicy.RevocationMode=X509RevocationMode.NoCheck;
+                chain.ChainPolicy.ApplicationPolicy.Add(new System.Security.Cryptography.Oid("1.3.6.1.5.5.7.3.1"));
+                return chain.Build(leaf);
+            };
+        }
         if(cert!=null)
         {
             if(!cert.HasPrivateKey || DateTime.Now<cert.NotBefore || DateTime.Now>cert.NotAfter) throw new InvalidDataException("Certifikatet saknar privat nyckel eller är inte giltigt.");

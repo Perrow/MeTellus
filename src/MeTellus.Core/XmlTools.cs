@@ -13,7 +13,7 @@ public static class XmlTools
     public static List<string> Validate(string xml,XmlSchemaSet? schemas=null)
     {
         var issues=new List<string>();var settings=Safe();
-        if(schemas!=null){settings.Schemas=schemas;settings.ValidationType=ValidationType.Schema;settings.ValidationEventHandler+=(_,e)=>issues.Add($"{e.Exception.LineNumber}:{e.Exception.LinePosition}: {e.Message}");}
+        if(schemas!=null){settings.Schemas=schemas;settings.ValidationType=ValidationType.Schema;settings.ValidationFlags |= XmlSchemaValidationFlags.ReportValidationWarnings;settings.ValidationEventHandler+=(_,e)=>issues.Add($"{e.Exception.LineNumber}:{e.Exception.LinePosition}: {e.Message}");}
         try{using var reader=XmlReader.Create(new StringReader(xml),settings);while(reader.Read()){}}
         catch(XmlException e){issues.Add($"{e.LineNumber}:{e.LinePosition}: {e.Message}");}
         return issues;

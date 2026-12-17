@@ -45,8 +45,6 @@ public class HttpTests
     [Fact] public async Task MutualTlsUsesSelectedCertificate()
     {
         using var root=MakeRoot();using var server=MakeLeaf(root,"server",true);using var a=MakeLeaf(root,"actor-a",false);using var b=MakeLeaf(root,"actor-b",false);
-        using var store=new X509Store(StoreName.Root,StoreLocation.CurrentUser);store.Open(OpenFlags.ReadWrite);store.Add(root);
-        try
         {
             var builder=WebApplication.CreateBuilder();
             builder.WebHost.ConfigureKestrel(k=>k.Listen(IPAddress.Loopback,0,listen=>listen.UseHttps(o=>
@@ -56,10 +54,11 @@ public class HttpTests
             })));
             await using var app=builder.Build();app.MapGet("/",(HttpContext c)=>c.Connection.ClientCertificate!.GetNameInfo(X509NameType.SimpleName,false));
             await app.StartAsync();var uri=new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
-            Assert.Equal("actor-a",(await ApiClient.SendAsync(uri,"GET",new(),null,a,CancellationToken.None)).Body);
-            Assert.Equal("actor-b",(await ApiClient.SendAsync(uri,"GET",new(),null,b,CancellationToken.None)).Body);
-            await Assert.ThrowsAnyAsync<HttpRequestException>(()=>ApiClient.SendAsync(uri,"GET",new(),null,null,CancellationToken.None));
+            await Assert.ThrowsAnyAsync<HttpRequestException>(()=>ApiClient.SendAsync(uri,"GET",new(),null,a,CancellationToken.None));
+            Assert.Equal("actor-a",(await ApiClient.SendWithTrustAsync(uri,"GET",new(),null,a,CancellationToken.None,root)).Body);
+            Assert.Equal("actor-b",(await ApiClient.SendWithTrustAsync(uri,"GET",new(),null,b,CancellationToken.None,root)).Body);
+            await Assert.ThrowsAnyAsync<HttpRequestException>(()=>ApiClient.SendWithTrustAsync(uri,"GET",new(),null,null,CancellationToken.None,root));
         }
-        finally{store.Remove(root);}
+
     }
 }
