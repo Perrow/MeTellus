@@ -1,0 +1,16 @@
+{
+  "environments": [{"id":"local","name":"Lokal testserver","bases":{"default":"http://localhost:5000/"}}],
+  "actorTypes": [{"id":"company","name":"Företag"},{"id":"authority","name":"Myndighet"}],
+  "actors": [
+    {"id":"a","name":"Testaktör A","type":"company","headers":{"X-Test-Actor":"a"},"sources":{"employees":{"source":"persons","filterColumn":"actor"}}},
+    {"id":"b","name":"Testaktör B","type":"company","headers":{"X-Test-Actor":"b"},"sources":{"employees":{"source":"persons","filterColumn":"actor"}}},
+    {"id":"c","name":"Testmyndighet","type":"authority"}
+  ],
+  "requests": [
+    {"id":"person","name":"Skapa person","actorType":"company","method":"POST","endpoint":"api/person","template":"templates/person.xml","schema":"schemas/person.xsd"},
+    {"id":"employee","name":"Skapa anställda","actorType":"company","method":"POST","endpoint":"api/employees","template":"templates/employees.xml"},
+    {"id":"status","name":"Status","actorType":"company","method":"GET","endpoint":"health"},
+    {"id":"authority-status","name":"Status","actorType":"authority","method":"GET","endpoint":"health"}
+  ],
+  "sources":{"persons":{"file":"data/persons.csv","delimiter":";"}}
+}

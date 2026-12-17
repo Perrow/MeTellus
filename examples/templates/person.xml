@@ -1,0 +1,2 @@
+{{ p = pick actor.employees }}
+<Person><Id>{{ p.id | xml }}</Id><Name>{{ p.first_name | xml }} {{ p.last_name | xml }}</Name></Person>
