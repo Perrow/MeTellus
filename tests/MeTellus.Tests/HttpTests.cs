@@ -40,7 +40,10 @@ public class HttpTests
         req.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection{new Oid(server?"1.3.6.1.5.5.7.3.1":"1.3.6.1.5.5.7.3.2")},true));
         if(server){var san=new SubjectAlternativeNameBuilder();san.AddIpAddress(IPAddress.Loopback);req.CertificateExtensions.Add(san.Build());}
         using var publicLeaf=req.Create(root,DateTimeOffset.UtcNow.AddHours(-1),DateTimeOffset.UtcNow.AddHours(1),RandomNumberGenerator.GetBytes(16));
-        return publicLeaf.CopyWithPrivateKey(key);
+        using var leaf=publicLeaf.CopyWithPrivateKey(key);
+        // Schannel needs a usable key container; a copied ephemeral RSA key is insufficient.
+        return X509CertificateLoader.LoadPkcs12(leaf.Export(X509ContentType.Pkcs12,"test"),"test",
+            OperatingSystem.IsWindows()?X509KeyStorageFlags.UserKeySet:X509KeyStorageFlags.EphemeralKeySet);
     }
     [Fact] public async Task MutualTlsUsesSelectedCertificate()
     {

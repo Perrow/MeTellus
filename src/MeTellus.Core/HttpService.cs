@@ -70,5 +70,5 @@ public static class ApiClient
         return new((int)response.StatusCode,response.ReasonPhrase??"",head,text,watch.Elapsed);
     }
     public static X509Certificate2 LoadCertificate(Workspace workspace,string file,string? password)=>
-        X509CertificateLoader.LoadPkcs12FromFile(workspace.CertificatePath(file),password,X509KeyStorageFlags.EphemeralKeySet);
+        X509CertificateLoader.LoadPkcs12FromFile(workspace.CertificatePath(file),password,OperatingSystem.IsWindows()?X509KeyStorageFlags.UserKeySet:X509KeyStorageFlags.EphemeralKeySet);
 }
