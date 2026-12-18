@@ -15,7 +15,9 @@ dotnet run --project src/MeTellus.App
 
 Exempelarbetsytan kopieras till programmets utdatakatalog. Kopiera gärna hela examples till en egen katalog och välj den under Inställningar. Exempel-URL:en är lokal och kräver en egen testserver. Välj miljö, aktörstyp, aktör och anrop, generera body, kontrollera XML och skicka.
 
-För ett nytt anrop: välj aktörstyp, klicka Nytt anrop, fyll i namnet, verbet, den fullständiga miljö-URL:en och eventuell body/mall, spara. Aktörstyper, aktörer, miljöer och CSV-källor redigeras i metellus.json (för hand eller i inställningsfliken). Läs in arbetsytan efter externa ändringar.
+För ett nytt anrop: välj aktörstyp, klicka Nytt anrop, fyll i namnet, verbet, den fullständiga miljö-URL:en och eventuell body/mall, spara. Aktörstyper och aktörer redigeras via **Hantera aktörer…** i API-arbetsytan eller **Hantera aktörstyper och aktörer…** under Inställningar. Skapa, byt namn eller ta bort typer och aktörer. ID är stabilt efter skapande; en typ som har aktörer eller anrop kan inte tas bort. I aktörsformuläret finns flikar för identitet och certifikat, headers, testdata och CSV-bindningar. Fält av typen Text sparas som strängar; välj JSON för tal, boolean, objekt eller listor. Certifikatlösenord hanteras fortfarande lokalt i API-arbetsytan. Ändringar sparas till metellus.json och läses in när hanteringsfönstret stängs. Spara pågående ändringar av anrop innan hanteringen öppnas.
+
+Miljöer och definitioner av gemensamma CSV-källor redigeras i metellus.json (för hand eller i inställningsfliken). Läs in arbetsytan efter externa ändringar.
 
 ## Certifikat och miljöer
 

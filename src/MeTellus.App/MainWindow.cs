@@ -51,11 +51,11 @@ public sealed class MainWindow:Window
         var settingsPanel=new StackPanel{Spacing=8,Margin=new Thickness(12),Children={
             Label("Anropskatalog"),WithButton(root,"Välj…",async()=>await Browse(root)),Label("Certifikatkatalog"),WithButton(certs,"Välj…",async()=>await Browse(certs)),
             Row(Button("Läs in arbetsyta",()=>LoadWorkspace()),Button("Öppna exempel",()=>{root.Text=Path.Combine(AppContext.BaseDirectory,"examples");certs.Text=Path.Combine(root.Text,"certificates");LoadWorkspace();})),
-            Label("Konfiguration (JSON)"),Button("Spara JSON och läs in",()=>{NeedWorkspace();var c=JsonSerializer.Deserialize<Configuration>(configuration.Text,Workspace.Json)??throw new InvalidDataException("Tom JSON");workspace!.Save(c);LoadWorkspace();})
+            Button("Hantera aktörstyper och aktörer…",ManageActors),new TextBlock{Text="Spara eventuella anropsändringar före aktörshanteringen; aktuellt anrop läses in på nytt efter ändringar.",TextWrapping=TextWrapping.Wrap},Label("Konfiguration (JSON)"),Button("Spara JSON och läs in",()=>{NeedWorkspace();var c=JsonSerializer.Deserialize<Configuration>(configuration.Text,Workspace.Json)??throw new InvalidDataException("Tom JSON");workspace!.Save(c);LoadWorkspace();})
         }};
         var settingsGrid=new Grid{RowDefinitions=new RowDefinitions("Auto,*")};settingsGrid.Children.Add(settingsPanel);Grid.SetRow(configuration,1);settingsGrid.Children.Add(configuration);configuration.SyntaxHighlighting=HighlightingManager.Instance.GetDefinition("JavaScript");
         var nav=new Grid{RowDefinitions=new RowDefinitions("Auto,*"),Margin=new Thickness(12)};
-        nav.Children.Add(new StackPanel{Spacing=8,Children={Label("Miljö"),env,Label("Aktörstyp"),type,Label("Aktör"),actors,actorInfo,password,remember,Button("Glöm sparat lösenord",()=>{if(actor?.Certificate is {} file){settings.Forget(workspace!.CertificatePath(file));password.Text="";}}),Label("Anrop"),Button("Nytt anrop",NewRequest)}});
+        nav.Children.Add(new StackPanel{Spacing=8,Children={Label("Miljö"),env,Label("Aktörstyp"),type,Label("Aktör"),actors,Button("Hantera aktörer…",ManageActors),actorInfo,password,remember,Button("Glöm sparat lösenord",()=>{if(actor?.Certificate is {} file){settings.Forget(workspace!.CertificatePath(file));password.Text="";}}),Label("Anrop"),Button("Nytt anrop",NewRequest)}});
         Grid.SetRow(requests,1);nav.Children.Add(requests);
         var bar=new Grid{ColumnDefinitions=new ColumnDefinitions("100,*,Auto,Auto"),ColumnSpacing=8};bar.Children.Add(method);Grid.SetColumn(url,1);bar.Children.Add(url);Grid.SetColumn(send,2);bar.Children.Add(send);Grid.SetColumn(cancel,3);bar.Children.Add(cancel);
         var reqTop=new StackPanel{Spacing=8,Children={Label("Aktuellt API-anrop"),name,bar,Label("Headers (namn: värde)"),headers,Row(bodyEnabled,negative),Row(Button("Generera body",Generate),seed,Button("Formatera XML",()=>body.Text=XmlTools.Format(body.Text)),Button("Validera",ValidateBody),Button("Spara anrop",SaveRequest)),Row(Label("XSD"),schema,Button("Välj XSD…",async()=>await BrowseSchema()),Button("Läs rotelement",LoadRoots)),Row(roots,Button("Skapa XML-skelett",Skeleton))}};
@@ -86,24 +86,71 @@ public sealed class MainWindow:Window
     {
         if(cancellation!=null)throw new InvalidOperationException("Avbryt anropet innan arbetsytan byts.");
         var w=new Workspace(root.Text??"",certs.Text??"");var c=w.Load();
-        workspace=w;config=c;settings.Root=w.Root;settings.Certificates=w.Certificates;settings.Save();
-        configuration.Text=File.ReadAllText(w.FilePath("metellus.json"));
-        loading=true;env.ItemsSource=c.Environments.Select(x=>x.Name).ToArray();env.SelectedIndex=0;
-        type.ItemsSource=c.ActorTypes.Select(x=>x.Name).ToArray();type.SelectedIndex=0;loading=false;RefreshActors();Message("Arbetsyta inläst.");
+        settings.Root=w.Root;settings.Certificates=w.Certificates;settings.Save();
+        ApplyConfiguration(w,c);
+        Message("Arbetsyta inläst.");
     }
-    void RefreshActors()
+    static int IndexOrFirst(int preferred,int count)=>preferred>=0?preferred:count>0?0:-1;
+    void ApplyConfiguration(Workspace w,Configuration c,string? environmentId=null,string? typeId=null,string? actorId=null,string? requestId=null)
+    {
+        workspace=w;config=c;
+        configuration.Text=File.ReadAllText(w.FilePath("metellus.json"));
+        loading=true;
+        try
+        {
+            env.ItemsSource=c.Environments.Select(x=>x.Name).ToArray();
+            env.SelectedIndex=IndexOrFirst(c.Environments.FindIndex(x=>x.Id==environmentId),c.Environments.Count);
+            type.ItemsSource=c.ActorTypes.Select(x=>x.Name).ToArray();
+            type.SelectedIndex=IndexOrFirst(c.ActorTypes.FindIndex(x=>x.Id==typeId),c.ActorTypes.Count);
+        }
+        finally{loading=false;}
+        RefreshActors(actorId,requestId);
+    }
+    async Task ManageActors()
+    {
+        NeedWorkspace();
+        if(cancellation!=null)throw new InvalidOperationException("Avbryt anropet innan aktörerna redigeras.");
+        var w=workspace!;
+        var saved=w.Load();
+        if(configuration.Text!=File.ReadAllText(w.FilePath("metellus.json")) ||
+           JsonSerializer.Serialize(config,Workspace.Json)!=JsonSerializer.Serialize(saved,Workspace.Json))
+            throw new InvalidOperationException("Konfigurationen eller ett nytt anrop har osparade ändringar. Spara eller läs in arbetsytan först.");
+        var envId=env.SelectedIndex>=0?config!.Environments[env.SelectedIndex].Id:null;
+        var typeId=type.SelectedIndex>=0?TypeId:null;
+        var actorId=actor?.Id;
+        var requestId=current?.Id;
+        var dialog=new ActorManagementWindow(w,typeId,actorId);
+        await dialog.ShowDialog(this);
+        if(!dialog.Changed)return;
+        var updated=w.Load();
+        var newType=updated.Actors.FirstOrDefault(a=>a.Id==actorId)?.Type??typeId;
+        ApplyConfiguration(w,updated,envId,newType,actorId,requestId);
+        Message("Aktörskonfiguration sparad och inläst. Anropet har lästs in på nytt.");
+    }
+    void RefreshActors(string? actorId=null,string? requestId=null)
     {
         if(config==null)return;
         var id=type.SelectedIndex>=0?config.ActorTypes[type.SelectedIndex].Id:"";
-        loading=true;actors.ItemsSource=config.Actors.Where(a=>a.Type==id).Select(a=>a.Name).ToArray();actors.SelectedIndex=0;
-        requests.ItemsSource=config.Requests.Where(q=>q.ActorType==id).Select(q=>q.Name).ToArray();requests.SelectedIndex=0;loading=false;
+        var a=config.Actors.Where(x=>x.Type==id).ToList();
+        var q=config.Requests.Where(x=>x.ActorType==id).ToList();
+        loading=true;
+        try
+        {
+            actors.ItemsSource=a.Select(x=>x.Name).ToArray();
+            actors.SelectedIndex=IndexOrFirst(a.FindIndex(x=>x.Id==actorId),a.Count);
+            requests.ItemsSource=q.Select(x=>x.Name).ToArray();
+            requests.SelectedIndex=IndexOrFirst(q.FindIndex(x=>x.Id==requestId),q.Count);
+        }
+        finally{loading=false;}
+        // Clear stale references before selecting from the new list.
+        current=null; actor=null;
         ChooseActor();SelectRequest();
     }
     string TypeId=>config!.ActorTypes[type.SelectedIndex].Id;
     void ChooseActor()
     {
-        if(config==null||type.SelectedIndex<0)return;
-        actor=actors.SelectedIndex<0?null:config.Actors.Where(a=>a.Type==TypeId).ElementAt(actors.SelectedIndex);
+        if(config==null)return;
+        actor=actors.SelectedIndex<0||type.SelectedIndex<0?null:config.Actors.Where(a=>a.Type==TypeId).ElementAt(actors.SelectedIndex);
         actorInfo.Text=actor?.Certificate is {} cert?"Klientcertifikat: "+cert:"Inget klientcertifikat";
         password.Text="";if(actor?.Certificate is {} path)password.Text=settings.Password(workspace!.CertificatePath(path))??"";
         RefreshHeaders();RefreshAddress();
@@ -119,8 +166,8 @@ public sealed class MainWindow:Window
     }
     void SelectRequest()
     {
-        if(config==null||type.SelectedIndex<0)return;
-        current=requests.SelectedIndex<0?null:config.Requests.Where(q=>q.ActorType==TypeId).ElementAt(requests.SelectedIndex);
+        if(config==null)return;
+        current=requests.SelectedIndex<0||type.SelectedIndex<0?null:config.Requests.Where(q=>q.ActorType==TypeId).ElementAt(requests.SelectedIndex);
         name.Text=current?.Name??"";method.Text=current?.Method??"GET";schema.Text=current?.Schema??"";
         template.Text=current?.Template is {} f?File.ReadAllText(workspace!.FilePath(f)):"";
         body.Text=current?.Body??"";bodyEnabled.IsChecked=current?.Body!=null||current?.Template!=null;
